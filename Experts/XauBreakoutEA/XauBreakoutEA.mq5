@@ -130,8 +130,10 @@ int OnInit(void)
 //+------------------------------------------------------------------+
 void OnDeinit(const int reason)
 {
-   if(h_atr != INVALID_HANDLE)
-      IndicatorRelease(h_atr);
+   if(h_atr != INVALID_HANDLE) IndicatorRelease(h_atr);
+   if(h_ema_fast != INVALID_HANDLE) IndicatorRelease(h_ema_fast);
+   if(h_ema_slow != INVALID_HANDLE) IndicatorRelease(h_ema_slow);
+   if(h_rsi != INVALID_HANDLE) IndicatorRelease(h_rsi);
 }
 
 //+------------------------------------------------------------------+
@@ -223,7 +225,7 @@ void ManageTrailing(const double atr)
       {
          double profit_dist=sym.Bid()-open;
          if(profit_dist>=InpBreakEvenAtR*initial_risk && sl<open)
-         { double be=NormalizeDouble(open+point,sym.Digits()); if(be<sym.Bid()) trade.PositionModify(ticket,be,tp); }
+         { double be=NormalizeDouble(open+point,sym.Digits()); if(be<sym.Bid() && trade.PositionModify(ticket,be,tp)) sl=be; }
          if(profit_dist<InpTrailStartR*initial_risk) continue;
          double new_sl = sym.Bid() - trail;
          if(new_sl > sl + point && new_sl < sym.Bid())
@@ -233,7 +235,7 @@ void ManageTrailing(const double atr)
       {
          double profit_dist=open-sym.Ask();
          if(profit_dist>=InpBreakEvenAtR*initial_risk && (sl==0.0 || sl>open))
-         { double be=NormalizeDouble(open-point,sym.Digits()); if(be>sym.Ask()) trade.PositionModify(ticket,be,tp); }
+         { double be=NormalizeDouble(open-point,sym.Digits()); if(be>sym.Ask() && trade.PositionModify(ticket,be,tp)) sl=be; }
          if(profit_dist<InpTrailStartR*initial_risk) continue;
          double new_sl = sym.Ask() + trail;
          if((sl == 0.0 || new_sl < sl - point) && new_sl > sym.Ask())
