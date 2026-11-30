@@ -52,7 +52,8 @@ input int    InpMaxPositions     = 1;       // Max simultaneous positions
 input group "=== Trade management ==="
 input bool   InpUseTrailing      = true;    // Enable ATR trailing stop
 input double InpTrailAtrMult     = 2.00;    // Trailing distance (x ATR)
-input double InpTrailStartR      = 1.25;    // Start trailing after this R\ninput double InpBreakEvenAtR      = 1.00;    // Break-even trigger
+input double InpTrailStartR      = 1.25;    // Start trailing after this R
+input double InpBreakEvenAtR      = 1.00;    // Break-even trigger
 
 input group "=== Filters ==="
 input bool   InpUseSession       = true;    // Restrict to London/NY hours
@@ -76,7 +77,10 @@ CTrade         trade;
 CRiskManager   risk;
 CNewsGuard     news;
 CSymbolInfo    sym;
-int h_atr=INVALID_HANDLE;\nint h_ema_fast=INVALID_HANDLE;\nint h_ema_slow=INVALID_HANDLE;\nint h_rsi=INVALID_HANDLE;
+int h_atr=INVALID_HANDLE;
+int h_ema_fast=INVALID_HANDLE;
+int h_ema_slow=INVALID_HANDLE;
+int h_rsi=INVALID_HANDLE;
 datetime       last_bar_time = 0;
 
 //--- trade-event state (see OnTradeTransaction) ---------------------
@@ -101,7 +105,10 @@ int OnInit(void)
    }
    news.Init(_Symbol, InpNewsBeforeMin, InpNewsAfterMin);
 
-   h_atr=iATR(_Symbol,PERIOD_CURRENT,InpAtrPeriod);\n   h_ema_fast=iMA(_Symbol,InpTrendTF,InpFastEMA,0,MODE_EMA,PRICE_CLOSE);\n   h_ema_slow=iMA(_Symbol,InpTrendTF,InpSlowEMA,0,MODE_EMA,PRICE_CLOSE);\n   h_rsi=iRSI(_Symbol,PERIOD_CURRENT,InpRSIPeriod,PRICE_CLOSE);
+   h_atr=iATR(_Symbol,PERIOD_CURRENT,InpAtrPeriod);
+   h_ema_fast=iMA(_Symbol,InpTrendTF,InpFastEMA,0,MODE_EMA,PRICE_CLOSE);
+   h_ema_slow=iMA(_Symbol,InpTrendTF,InpSlowEMA,0,MODE_EMA,PRICE_CLOSE);
+   h_rsi=iRSI(_Symbol,PERIOD_CURRENT,InpRSIPeriod,PRICE_CLOSE);
    if(h_atr==INVALID_HANDLE || h_ema_fast==INVALID_HANDLE || h_ema_slow==INVALID_HANDLE || h_rsi==INVALID_HANDLE)
    {
       Print("Failed to create ATR handle");
@@ -208,22 +215,26 @@ void ManageTrailing(const double atr)
       double tp     = PositionGetDouble(POSITION_TP);
       long   type   = PositionGetInteger(POSITION_TYPE);
       double point  = sym.Point();
-      double trail=InpTrailAtrMult*atr;\n      double initial_risk=(tp>0.0&&InpRewardRisk>0.0)?MathAbs(tp-open)/InpRewardRisk:MathAbs(open-sl);\n      if(initial_risk<=0.0)continue;
+      double trail=InpTrailAtrMult*atr;
+      double initial_risk=(tp>0.0&&InpRewardRisk>0.0)?MathAbs(tp-open)/InpRewardRisk:MathAbs(open-sl);
+      if(initial_risk<=0.0)continue;
 
       if(type == POSITION_TYPE_BUY)
       {
-         double profit_dist = sym.Bid() - open;
-         if(profit_dist < InpTrailStartR * InpStopAtrMult * atr)
-            continue;
+         double profit_dist=sym.Bid()-open;
+         if(profit_dist>=InpBreakEvenAtR*initial_risk && sl<open)
+         { double be=NormalizeDouble(open+point,sym.Digits()); if(be<sym.Bid()) trade.PositionModify(ticket,be,tp); }
+         if(profit_dist<InpTrailStartR*initial_risk) continue;
          double new_sl = sym.Bid() - trail;
          if(new_sl > sl + point && new_sl < sym.Bid())
             trade.PositionModify(ticket, NormalizeDouble(new_sl, sym.Digits()), tp);
       }
       else if(type == POSITION_TYPE_SELL)
       {
-         double profit_dist = open - sym.Ask();
-         if(profit_dist < InpTrailStartR * InpStopAtrMult * atr)
-            continue;
+         double profit_dist=open-sym.Ask();
+         if(profit_dist>=InpBreakEvenAtR*initial_risk && (sl==0.0 || sl>open))
+         { double be=NormalizeDouble(open-point,sym.Digits()); if(be>sym.Ask()) trade.PositionModify(ticket,be,tp); }
+         if(profit_dist<InpTrailStartR*initial_risk) continue;
          double new_sl = sym.Ask() + trail;
          if((sl == 0.0 || new_sl < sl - point) && new_sl > sym.Ask())
             trade.PositionModify(ticket, NormalizeDouble(new_sl, sym.Digits()), tp);
@@ -295,7 +306,10 @@ void OnTick(void)
       return;
    }
 
-   if(long_ok&&!ConfirmSignal(true,atr)){Print("XauBreakoutEA: bullish breakout rejected by confirmation filters");return;}\n   if(short_ok&&!ConfirmSignal(false,atr)){Print("XauBreakoutEA: bearish breakout rejected by confirmation filters");return;}\n\n   //--- risk budget check (only if a cap is set)
+   if(long_ok&&!ConfirmSignal(true,atr)){Print("XauBreakoutEA: bullish breakout rejected by confirmation filters");return;}
+   if(short_ok&&!ConfirmSignal(false,atr)){Print("XauBreakoutEA: bearish breakout rejected by confirmation filters");return;}
+
+   //--- risk budget check (only if a cap is set)
    double use_risk = InpRiskPercent;
    if(InpMaxTotalRiskPct > 0.0)
    {
