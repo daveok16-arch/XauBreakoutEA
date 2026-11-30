@@ -30,6 +30,17 @@ input int    InpLookbackBars     = 60;      // Breakout lookback (bars)
 input int    InpAtrPeriod        = 14;      // ATR period
 input bool   InpRequireCloseOut  = true;    // Require bar close beyond level
 
+input group "=== Confirmation filters ==="
+input bool InpUseHTFTrend=true;
+input ENUM_TIMEFRAMES InpTrendTF=PERIOD_H4;
+input int InpFastEMA=50;
+input int InpSlowEMA=200;
+input bool InpUseRSIConfirm=true;
+input int InpRSIPeriod=14;
+input double InpLongRSIMin=55.0;
+input double InpShortRSIMax=45.0;
+input double InpMinBodyAtr=0.25;
+input double InpMinAtrActivity=0.65;
 input group "=== Risk ==="
 input double InpRiskPercent      = 0.75;    // Risk per trade (% of equity)
 input double InpStopAtrMult      = 1.50;    // Stop distance (x ATR)
@@ -41,7 +52,7 @@ input int    InpMaxPositions     = 1;       // Max simultaneous positions
 input group "=== Trade management ==="
 input bool   InpUseTrailing      = true;    // Enable ATR trailing stop
 input double InpTrailAtrMult     = 2.00;    // Trailing distance (x ATR)
-input double InpTrailStartR      = 1.00;    // Start trailing after this R
+input double InpTrailStartR      = 1.25;    // Start trailing after this R\ninput double InpBreakEvenAtR      = 1.00;    // Break-even trigger
 
 input group "=== Filters ==="
 input bool   InpUseSession       = true;    // Restrict to London/NY hours
@@ -65,7 +76,7 @@ CTrade         trade;
 CRiskManager   risk;
 CNewsGuard     news;
 CSymbolInfo    sym;
-int            h_atr = INVALID_HANDLE;
+int h_atr=INVALID_HANDLE;\nint h_ema_fast=INVALID_HANDLE;\nint h_ema_slow=INVALID_HANDLE;\nint h_rsi=INVALID_HANDLE;
 datetime       last_bar_time = 0;
 
 //--- trade-event state (see OnTradeTransaction) ---------------------
@@ -90,8 +101,8 @@ int OnInit(void)
    }
    news.Init(_Symbol, InpNewsBeforeMin, InpNewsAfterMin);
 
-   h_atr = iATR(_Symbol, PERIOD_CURRENT, InpAtrPeriod);
-   if(h_atr == INVALID_HANDLE)
+   h_atr=iATR(_Symbol,PERIOD_CURRENT,InpAtrPeriod);\n   h_ema_fast=iMA(_Symbol,InpTrendTF,InpFastEMA,0,MODE_EMA,PRICE_CLOSE);\n   h_ema_slow=iMA(_Symbol,InpTrendTF,InpSlowEMA,0,MODE_EMA,PRICE_CLOSE);\n   h_rsi=iRSI(_Symbol,PERIOD_CURRENT,InpRSIPeriod,PRICE_CLOSE);
+   if(h_atr==INVALID_HANDLE || h_ema_fast==INVALID_HANDLE || h_ema_slow==INVALID_HANDLE || h_rsi==INVALID_HANDLE)
    {
       Print("Failed to create ATR handle");
       return(INIT_FAILED);
@@ -161,6 +172,25 @@ bool SpreadOk(void)
 //+------------------------------------------------------------------+
 //| Trailing stop: move SL to lock in profit once trade is in R      |
 //+------------------------------------------------------------------+
+bool ConfirmSignal(const bool buy,const double atr)
+{
+ if(InpUseHTFTrend){double f[],s[];ArraySetAsSeries(f,true);ArraySetAsSeries(s,true);
+  if(CopyBuffer(h_ema_fast,0,1,1,f)!=1||CopyBuffer(h_ema_slow,0,1,1,s)!=1)return(false);
+  double hc=iClose(_Symbol,InpTrendTF,1);
+  if(buy&&!(f[0]>s[0]&&hc>f[0]))return(false);
+  if(!buy&&!(f[0]<s[0]&&hc<f[0]))return(false);}
+ if(InpUseRSIConfirm){double r[];ArraySetAsSeries(r,true);if(CopyBuffer(h_rsi,0,1,1,r)!=1)return(false);
+  if(buy&&r[0]<InpLongRSIMin)return(false);if(!buy&&r[0]>InpShortRSIMax)return(false);}
+ double o=iOpen(_Symbol,PERIOD_CURRENT,1),c=iClose(_Symbol,PERIOD_CURRENT,1);
+ double h=iHigh(_Symbol,PERIOD_CURRENT,1),l=iLow(_Symbol,PERIOD_CURRENT,1),range=h-l;
+ if(range<=0||MathAbs(c-o)<atr*InpMinBodyAtr)return(false);
+ if(buy&&(c<=o||(c-l)/range<0.65))return(false);
+ if(!buy&&(c>=o||(h-c)/range<0.65))return(false);
+ double a[];ArraySetAsSeries(a,true);if(CopyBuffer(h_atr,0,1,20,a)!=20)return(false);
+ double avg=0;for(int i=0;i<20;i++)avg+=a[i];avg/=20.0;
+ if(avg<=0||atr<avg*InpMinAtrActivity)return(false);return(true);
+}
+
 void ManageTrailing(const double atr)
 {
    if(!InpUseTrailing || atr <= 0.0)
@@ -178,7 +208,7 @@ void ManageTrailing(const double atr)
       double tp     = PositionGetDouble(POSITION_TP);
       long   type   = PositionGetInteger(POSITION_TYPE);
       double point  = sym.Point();
-      double trail  = InpTrailAtrMult * atr;
+      double trail=InpTrailAtrMult*atr;\n      double initial_risk=(tp>0.0&&InpRewardRisk>0.0)?MathAbs(tp-open)/InpRewardRisk:MathAbs(open-sl);\n      if(initial_risk<=0.0)continue;
 
       if(type == POSITION_TYPE_BUY)
       {
@@ -265,7 +295,7 @@ void OnTick(void)
       return;
    }
 
-   //--- risk budget check (only if a cap is set)
+   if(long_ok&&!ConfirmSignal(true,atr)){Print("XauBreakoutEA: bullish breakout rejected by confirmation filters");return;}\n   if(short_ok&&!ConfirmSignal(false,atr)){Print("XauBreakoutEA: bearish breakout rejected by confirmation filters");return;}\n\n   //--- risk budget check (only if a cap is set)
    double use_risk = InpRiskPercent;
    if(InpMaxTotalRiskPct > 0.0)
    {
