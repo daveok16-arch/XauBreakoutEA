@@ -22,7 +22,7 @@
 //|    - Nothing hard-coded to a broker/symbol suffix.               |
 //+------------------------------------------------------------------+
 #property copyright   "OpenHands"
-#property version     "1.20"
+#property version     "1.21"
 #property description "XAUUSD EA - M5 scalping (S/R breakout+retest) or H1 breakout. Hard stops, percent-risk sizing, no grid."
 
 #include <Trade/Trade.mqh>
@@ -107,6 +107,9 @@ input bool   InpUseNewsFilter    = true;    // Block around high-impact news
 input int    InpNewsBeforeMin    = 15;      // Minutes before event
 input int    InpNewsAfterMin     = 15;      // Minutes after event
 
+input group "=== Safety ==="
+input bool   InpDemoOnly        = true;     // Refuse to trade a live-money account
+
 input group "=== Execution ==="
 input ulong  InpMagic            = 20261003; // Magic number
 input int    InpSlippagePoints   = 30;      // Slippage (points)
@@ -161,6 +164,21 @@ int OnInit(void)
       Print("Failed to create ATR handle");
       return(INIT_FAILED);
    }
+
+   //--- hard stop on the account type: this EA is demo-tested only
+   ENUM_ACCOUNT_TRADE_MODE acc_mode = (ENUM_ACCOUNT_TRADE_MODE)AccountInfoInteger(ACCOUNT_TRADE_MODE);
+   if(InpDemoOnly && acc_mode != ACCOUNT_TRADE_MODE_DEMO)
+   {
+      PrintFormat("XauBreakoutEA refused to start: account %I64d is %s and InpDemoOnly is true.",
+                  (long)AccountInfoInteger(ACCOUNT_LOGIN),
+                  (acc_mode == ACCOUNT_TRADE_MODE_CONTEST ? "a contest account" : "a REAL-money account"));
+      return(INIT_FAILED);
+   }
+   PrintFormat("XauBreakoutEA account check: %I64d, %s, balance %.2f, leverage 1:%I64d",
+               (long)AccountInfoInteger(ACCOUNT_LOGIN),
+               (acc_mode == ACCOUNT_TRADE_MODE_DEMO ? "DEMO" : "NOT DEMO"),
+               AccountInfoDouble(ACCOUNT_BALANCE),
+               (long)AccountInfoInteger(ACCOUNT_LEVERAGE));
 
    trade.SetExpertMagicNumber(InpMagic);
    trade.SetDeviationInPoints(InpSlippagePoints);
@@ -338,14 +356,23 @@ bool FrequencyOk(void)
 }
 
 //+------------------------------------------------------------------+
-//| Nearest pivot level above and below price. Pivot highs and lows  |
-//| both count: once broken, a pivot high becomes support. Only      |
-//| completed bars are read, so a level cannot repaint.              |
+//| Four levels, all pivot-based, all from completed bars:           |
+//|   res_above        nearest pivot high above price (resistance)   |
+//|   sup_below        nearest pivot low  below price (support)      |
+//|   broken_res_below pivot high below price - already broken up,   |
+//|                    so it can hold as support on a retest         |
+//|   broken_sup_above pivot low above price - already broken down,  |
+//|                    so it can cap price on a retest               |
+//| Tracking the type of each level is what makes a retest mean      |
+//| something. The previous version tested "did any recent bar close |
+//| above the level", which is trivially true for a level below      |
+//| price, so every touch qualified.                                 |
 //+------------------------------------------------------------------+
-bool FindNearestLevels(double &above, double &below)
+bool FindLevels(double &res_above, double &sup_below,
+                double &broken_res_below, double &broken_sup_above)
 {
-   above = 0.0;
-   below = 0.0;
+   res_above = 0.0; sup_below = 0.0;
+   broken_res_below = 0.0; broken_sup_above = 0.0;
 
    int need = InpSRLookbackBars + 2 * InpSRPivotWing + 2;
    if(Bars(_Symbol, PERIOD_CURRENT) < need)
@@ -354,6 +381,7 @@ bool FindNearestLevels(double &above, double &below)
    double price = iClose(_Symbol, PERIOD_CURRENT, 1);
    int    from  = InpSRPivotWing + 2;
    int    to    = InpSRLookbackBars + InpSRPivotWing;
+   int    recent_to = MathMin(to, InpSRRetestWindow + InpSRPivotWing);
 
    for(int i = from; i <= to; i++)
    {
@@ -371,23 +399,44 @@ bool FindNearestLevels(double &above, double &below)
             break;
       }
 
-      if(is_high && h > price && (above == 0.0 || h < above)) above = h;
-      if(is_low  && l < price && (below == 0.0 || l > below)) below = l;
+      if(is_high)
+      {
+         if(h > price)
+         {
+            if(res_above == 0.0 || h < res_above) res_above = h;
+         }
+         else if(i <= recent_to && (broken_res_below == 0.0 || h > broken_res_below))
+            broken_res_below = h;
+      }
+      if(is_low)
+      {
+         if(l < price)
+         {
+            if(sup_below == 0.0 || l > sup_below) sup_below = l;
+         }
+         else if(i <= recent_to && (broken_sup_above == 0.0 || l < broken_sup_above))
+            broken_sup_above = l;
+      }
    }
-   return(above > 0.0 || below > 0.0);
+   return(res_above > 0.0 || sup_below > 0.0 || broken_res_below > 0.0 || broken_sup_above > 0.0);
 }
 
 //+------------------------------------------------------------------+
-//| Scalp signals: breakout through the nearest level, or a retest   |
-//| of a level that has already been broken. Both read bar 1 only.   |
+//| Scalp signals, completed bar only:                               |
+//|   breakout long  - close above nearest resistance + buffer       |
+//|   breakout short - close below nearest support - buffer          |
+//|   retest long    - price dips into a broken pivot high and closes |
+//|                    back above it                                 |
+//|   retest short   - price rallies into a broken pivot low and      |
+//|                    closes back below it                          |
 //+------------------------------------------------------------------+
 void ScalpSignals(const double atr, bool &long_ok, bool &short_ok)
 {
    long_ok  = false;
    short_ok = false;
 
-   double above = 0.0, below = 0.0;
-   if(!FindNearestLevels(above, below))
+   double res_above = 0.0, sup_below = 0.0, broken_res = 0.0, broken_sup = 0.0;
+   if(!FindLevels(res_above, sup_below, broken_res, broken_sup))
    {
       Print("XauBreakoutEA: no scalp signal - not enough bars for S/R detection");
       return;
@@ -402,31 +451,21 @@ void ScalpSignals(const double atr, bool &long_ok, bool &short_ok)
 
    if(InpAllowSRBreakout)
    {
-      if(above > 0.0 && close1 > above + buffer && close1 > open1) long_ok  = true;
-      if(below > 0.0 && close1 < below - buffer && close1 < open1) short_ok = true;
+      if(res_above > 0.0 && close1 > res_above + buffer && close1 > open1) long_ok  = true;
+      if(sup_below > 0.0 && close1 < sup_below - buffer && close1 < open1) short_ok = true;
    }
 
    if(!long_ok && !short_ok && InpAllowSRetest)
    {
-      int window = MathMin(InpSRRetestWindow, InpSRLookbackBars);
-
-      //--- long: price dipped back into the level below and closed above it
-      if(below > 0.0 && low1 <= below + tol && close1 > below && close1 > open1)
-      {
-         for(int j = 2; j <= window + 1; j++)
-            if(iClose(_Symbol, PERIOD_CURRENT, j) > below) { long_ok = true; break; }
-      }
-      //--- short: price rallied back into the level above and closed below it
-      if(above > 0.0 && !long_ok && high1 >= above - tol && close1 < above && close1 < open1)
-      {
-         for(int j = 2; j <= window + 1; j++)
-            if(iClose(_Symbol, PERIOD_CURRENT, j) < above) { short_ok = true; break; }
-      }
+      if(broken_res > 0.0 && low1 <= broken_res + tol && close1 > broken_res && close1 > open1)
+         long_ok = true;
+      if(!long_ok && broken_sup > 0.0 && high1 >= broken_sup - tol && close1 < broken_sup && close1 < open1)
+         short_ok = true;
    }
 
    if(!long_ok && !short_ok)
-      PrintFormat("XauBreakoutEA: no scalp signal; close=%.2f above=%.2f below=%.2f atr=%.2f",
-                  close1, above, below, atr);
+      PrintFormat("XauBreakoutEA: no scalp signal; close=%.2f res=%.2f sup=%.2f brokenRes=%.2f brokenSup=%.2f atr=%.2f",
+                  close1, res_above, sup_below, broken_res, broken_sup, atr);
 }
 
 //+------------------------------------------------------------------+
@@ -652,19 +691,23 @@ void OnTick(void)
       return;
    }
 
-   double stop_pts = (InpStopAtrMult * atr) / sym.Point();
-   double lots     = risk.LotsForRisk(use_risk, stop_pts);
+   //--- size from the broker's own profit calculation at the real entry and
+   //--- stop prices, so the budget is what the terminal will actually book
+   bool   is_buy    = long_ok;
+   double entry_px  = is_buy ? sym.Ask() : sym.Bid();
+   double stop_dist = InpStopAtrMult * atr;
+   double sl_px     = is_buy ? entry_px - stop_dist : entry_px + stop_dist;
+   double lots      = risk.LotsForRiskAtPrices(use_risk, entry_px, sl_px, is_buy);
    if(lots <= 0.0)
    {
-      double equity     = AccountInfoDouble(ACCOUNT_EQUITY);
-      double budget     = equity * use_risk / 100.0;
-      double stop_dist  = InpStopAtrMult * atr;
-      double min_risk   = (sym.TickSize() > 0.0)
-                          ? stop_dist * sym.TickValue() / sym.TickSize() * sym.LotsMin()
-                          : 0.0;
+      double equity   = AccountInfoDouble(ACCOUNT_EQUITY);
+      double budget   = equity * use_risk / 100.0;
+      double per_lot  = 0.0;
+      risk.LossPerLot(entry_px, sl_px, is_buy, per_lot);
+      double min_risk = per_lot * sym.LotsMin();
       PrintFormat("XauBreakoutEA: trade skipped - %.2f%% of %.2f equity is %.2f, but the minimum %.2f lot risks %.2f over a %.2f stop (%.0f points). Need %.2f more risk budget or a %.0f%% tighter stop.",
-                  use_risk, equity, budget, sym.LotsMin(), min_risk, stop_dist, stop_pts,
-                  MathMax(0.0, min_risk - budget),
+                  use_risk, equity, budget, sym.LotsMin(), min_risk, stop_dist,
+                  stop_dist / sym.Point(), MathMax(0.0, min_risk - budget),
                   (min_risk > 0.0 ? 100.0 * (1.0 - budget / min_risk) : 0.0));
       return;
    }

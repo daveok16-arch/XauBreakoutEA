@@ -15,6 +15,7 @@ stops on every position, and every claim reproducible.
 | `Include/RiskManager.mqh` | Percent-risk sizing, exposure and daily-loss guards |
 | `Include/NewsGuard.mqh` | Economic-calendar blackout filter |
 | `research/` | Python backtest, walk-forward, robustness and scalping-cost harness |
+| `scripts/` | `make_set.py` (headless tester presets), `forward_report.py` (demo forward-test report) |
 | `research/MARKET_SCAN.md` | What the MQL5 Market XAUUSD scalpers actually claim |
 | `research/SCALPER_FINDINGS.md` | Which scalping families survive realistic costs |
 | `DERIV_SETUP.md` | Deployment guide for Deriv MT5 |
