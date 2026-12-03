@@ -118,6 +118,24 @@ asymmetry - do not build a strategy change on it.
 M5 is a research scaffold. Do not ship it without a walk-forward split.
 Details in `research/SCALPING_M5_RESULTS.md`.
 
+Independent-data validation (research/INDEPENDENT_DATA_VALIDATION.md):
+HistData M1 2022-2025 imported as a custom MT5 symbol and tested with the same
+EA/.set/dates as Exness. Hourly returns correlate 0.93 (0.98 per season) with
+the broker feed, so it is the same instrument, not a proxy. Results:
+- H1 IS 2022-2024: Exness PF 0.92 / -259 vs HistData PF 1.02 / +54. Both flat.
+- H1 OOS 2025: Exness PF 1.36 / +437 vs HistData PF 1.65 / +850. Both positive,
+  but ~100% long on both feeds - it is an uptrend capture, not a general edge.
+- M5: negative in all four cells on both feeds at $0.14 spread + $0.10/oz slip
+  (Exness -7.9k/-0.3k, HistData -3.1k/-1.3k). M5 is dead; this now holds on data
+  the EA has never seen.
+- H1 spread sensitivity: $0.25 spread halves 2025 profit and makes 2022-2024
+  negative (PF 0.92).
+Pipeline traps, all silent: HistData stamps are US Eastern WITH DST (a fixed
+UTC-5 shifts bars 2h in winter and 4h in summer and yields zero trades);
+custom symbols need tick value, a margin rate (they ignore account leverage),
+and `Tester/Agent-*/bases` must be deleted before each run or the tester serves
+stale bars. 3-digit gold: 1 point = $0.001, so a "$0.25 spread" is 250 points.
+
 ## Design rules (do not violate when extending)
 - No grid, no martingale. Every position carries a hard stop loss.
 - Position size is derived from the *actual* stop distance (see `LotsForRisk`).
