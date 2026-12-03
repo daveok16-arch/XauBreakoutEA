@@ -97,12 +97,18 @@ Long history (research/LONG_HISTORY_REPORT.md): reliable data starts 2022
 H1 is regime-dependent, NOT validated: negative 2022-2024, positive 2025-2026.
 M5 has no edge at any slippage level (P(net>0) 0-4%).
 
-Regime (research/REGIME_ANALYSIS.md): the H1 edge is trend-dependent, not
-volatility-dependent. By ER20 at entry: ranging <0.15 = PF 0.51, -632.28
-(71 trades); trending >=0.30 = PF 1.42, +976.67 (165 trades). ATR% buckets are
-flat (PF 1.06/1.05/1.15). Trending trades profitable in 4/5 years, ranging
-losses in 4/5 (2023 the exception). No regime filter implemented - it would be
-fitted on the same trades that revealed it.
+Regime (research/REGIME_ANALYSIS.md, CORRECTED by TREND_PERSISTENCE_STUDY.md):
+the original ER20 used the entry day's own daily bar - look-ahead. With only
+completed candles the ranging bucket is -161.30 (not -632.28) and the buckets
+are no longer monotonic (mixed -274.80 is worse than ranging). The trending
+bucket survives: PF 1.42, +811.13.
+
+Trend persistence is NOT measurable in real time with ER20/ER120: classification
+accuracy 44-53% vs 50% coin flip, Spearman vs forward ER ~0 with the sign
+flipping between windows. A median-threshold filter improves IS (-259 -> +70) and
+does nothing OOS (+634 -> +644). Do not add a regime filter. The 0.30 cut looks
+good in both windows but that threshold is contaminated by full-sample
+inspection - unverified, not validated.
 
 CORRECTION: the earlier "shorts lose in 4/4 windows" claim was an artifact of a
 10-month sample. Over 2022-2024 shorts were the profitable side (+254.67) and
