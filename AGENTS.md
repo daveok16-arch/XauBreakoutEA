@@ -89,11 +89,18 @@ research/VALIDATION_REPORT.md):
 The v1.20 H1 figure (PF 1.35) was measured while trailing read stale prices.
 v1.22 refreshes the symbol per tick, so PF 1.16 is the honest number.
 
-Walk-forward (research/WALKFORWARD_H1.md): fold A holds OOS (PF 1.15 both
-sides of the split), fold B fails (1.33 IS -> 0.70 OOS). Bootstrap CIs on every
-window contain zero, P(net>0) 29-76%. H1 profitability is NOT demonstrated out
-of sample. Shorts lose in 4/4 windows; longs carry the profit and produced zero
-trades in fold B OOS. M5 loses IS and OOS.
+Long history (research/LONG_HISTORY_REPORT.md): reliable data starts 2022
+(pre-2022 is 64% quality gap-fill). 2022-2026, $0.10/oz slippage:
+- H1 IS 2022-2024: 186 trades, PF 0.92, -259.32, expectancy -1.39
+- H1 OOS 2025-2026: 139 trades, PF 1.34, +634.35, expectancy +4.56, P(net>0) 92%
+- M5 IS: 2,214 trades, PF 0.83, -7,885.76; M5 OOS: 1,919, PF 0.91, -3,819.86
+H1 is regime-dependent, NOT validated: negative 2022-2024, positive 2025-2026.
+M5 has no edge at any slippage level (P(net>0) 0-4%).
+
+CORRECTION: the earlier "shorts lose in 4/4 windows" claim was an artifact of a
+10-month sample. Over 2022-2024 shorts were the profitable side (+254.67) and
+longs lost (-513.99); it reversed in 2025-2026. There is no stable side
+asymmetry - do not build a strategy change on it.
 
 M5 is a research scaffold. Do not ship it without a walk-forward split.
 Details in `research/SCALPING_M5_RESULTS.md`.

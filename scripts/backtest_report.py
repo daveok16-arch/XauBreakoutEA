@@ -92,6 +92,8 @@ def parse(path):
                     "direction": direction,
                     "volume": num(c[hdr.index("Volume")]),
                     "profit": num(c[hdr.index("Profit")]),
+                    "swap": num(c[hdr.index("Swap")]) if "Swap" in hdr else 0.0,
+                    "commission": num(c[hdr.index("Commission")]) if "Commission" in hdr else 0.0,
                 })
     return headline, deals
 
@@ -107,7 +109,10 @@ def metrics(deals, slip_price):
             continue
         side = "long" if d["type"] == "sell" else "short"
         cost = 2.0 * slip_price * d["volume"] * CONTRACT
-        buckets[side].append(d["profit"] - cost)
+        # swap and commission are booked on the closing deal and belong in the
+        # trade's result; omitting them makes every figure optimistic on gold,
+        # where the long swap is large
+        buckets[side].append(d["profit"] + d["swap"] + d["commission"] - cost)
 
     out = {}
     for side, pls in buckets.items():
