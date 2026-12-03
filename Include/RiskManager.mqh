@@ -143,6 +143,52 @@ public:
       return(NormalizeLots(risk_money / loss_per_lot));
    }
 
+   //+---------------------------------------------------------------+
+   //| Sizing from the broker's own profit calculation.               |
+   //|                                                                |
+   //| OrderCalcProfit() reports what the terminal would actually      |
+   //| book for one lot between entry and stop, so contract size,      |
+   //| tick value and account-currency conversion are all the          |
+   //| broker's numbers instead of ours. Falls back to tick-value      |
+   //| arithmetic only if the broker declines to price the trade.      |
+   //+---------------------------------------------------------------+
+   double            LotsForRiskAtPrices(const double risk_percent,
+                                         const double entry,
+                                         const double stop,
+                                         const bool   is_buy)
+   {
+      if(risk_percent <= 0.0 || entry <= 0.0 || stop <= 0.0 || entry == stop)
+         return(0.0);
+
+      double equity     = AccountInfoDouble(ACCOUNT_EQUITY);
+      double risk_money = equity * risk_percent / 100.0;
+      if(risk_money <= 0.0)
+         return(0.0);
+
+      double loss_per_lot = 0.0;
+      if(!LossPerLot(entry, stop, is_buy, loss_per_lot) || loss_per_lot <= 0.0)
+         return(0.0);
+
+      return(NormalizeLots(risk_money / loss_per_lot));
+   }
+
+   //--- Loss on one lot between entry and stop, in account currency
+   bool              LossPerLot(const double entry, const double stop,
+                                const bool is_buy, double &loss) const
+   {
+      loss = 0.0;
+      double profit = 0.0;
+      ENUM_ORDER_TYPE action = is_buy ? ORDER_TYPE_BUY : ORDER_TYPE_SELL;
+      if(OrderCalcProfit(action, m_sym.Name(), 1.0, entry, stop, profit) && profit != 0.0)
+      {
+         loss = MathAbs(profit);
+         return(loss > 0.0);
+      }
+      double per_lot = MathAbs(entry - stop) * PointValuePerLot();
+      loss = per_lot;
+      return(per_lot > 0.0);
+   }
+
    //--- Total floating P/L of our own positions on this symbol
    double            FloatingPL(const long magic) 
    {
