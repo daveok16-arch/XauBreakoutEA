@@ -31,7 +31,8 @@ Two engines, selected by `InpMode`:
   `research/SCALPING_M5_RESULTS.md`. It is a research scaffold, not a
   deployment.
 - **`MODE_BREAKOUT_H1`** - the original Donchian breakout, and the only variant
-  with a measured edge (PF 1.35 on H1, 2026).
+  with a measured edge (PF 1.16 on H1, 2026; see
+  `research/VALIDATION_REPORT.md`).
 
 The breakout engine:
 

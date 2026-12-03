@@ -22,7 +22,7 @@
 //|    - Nothing hard-coded to a broker/symbol suffix.               |
 //+------------------------------------------------------------------+
 #property copyright   "OpenHands"
-#property version     "1.21"
+#property version     "1.22"
 #property description "XAUUSD EA - M5 scalping (S/R breakout+retest) or H1 breakout. Hard stops, percent-risk sizing, no grid."
 
 #include <Trade/Trade.mqh>
@@ -194,6 +194,10 @@ int OnInit(void)
                EnumToString(g_trend_tf), InpFastEMA, InpSlowEMA, InpRiskPercent,
                InpStopAtrMult, InpRewardRisk, sym.LotsMin(),
                AccountInfoDouble(ACCOUNT_EQUITY));
+
+   if(InpMode == MODE_SCALP_M5)
+      Print("XauBreakoutEA note: SCALP_M5 runs the trend EMA on the chart TF, so InpTrendTF is inactive. "
+            "InpLookbackBars, InpSignalMode, InpImpulseAtr and InpRequireCloseOut belong to MODE_BREAKOUT_H1 and are ignored.");
 
    //--- tell the user up front when the broker minimum makes trading impossible
    double atr0 = AtrValue();
@@ -582,6 +586,11 @@ void ManageTrailing(const double atr)
 //+------------------------------------------------------------------+
 void OnTick(void)
 {
+   //--- ManageTrailing reads sym.Bid()/Ask() on every tick, and it runs
+   //--- before the filter helpers below refresh the symbol. Without this
+   //--- the trailing stop acts on the prices cached by the previous tick.
+   sym.RefreshRates();
+
    double atr = AtrValue();
    if(atr <= 0.0)
       return;
@@ -697,6 +706,14 @@ void OnTick(void)
    double entry_px  = is_buy ? sym.Ask() : sym.Bid();
    double stop_dist = InpStopAtrMult * atr;
    double sl_px     = is_buy ? entry_px - stop_dist : entry_px + stop_dist;
+   double stops_level = (double)SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL);
+   if(stops_level > 0.0 && stop_dist / sym.Point() < stops_level)
+   {
+      PrintFormat("XauBreakoutEA: entry skipped - stop %.0f points is inside the broker minimum of %.0f points",
+                  stop_dist / sym.Point(), stops_level);
+      return;
+   }
+
    double lots      = risk.LotsForRiskAtPrices(use_risk, entry_px, sl_px, is_buy);
    if(lots <= 0.0)
    {

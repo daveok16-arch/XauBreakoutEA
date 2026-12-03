@@ -80,10 +80,14 @@ Then compile in MetaEditor (F7). `MQL5/Experts` is what the Navigator shows.
 - `MODE_BREAKOUT_H1` - original Donchian breakout. **Only mode with a
   measured edge.**
 
-Exness XAUUSD, 2026.01-11, Model 1, 99% quality:
-- scalp M5 @ $5,000: 627 trades, PF 0.87, -$1,414 (win 30.9% vs 34.1% break-even)
-- breakout H1 @ $5,000: 47 trades, PF 1.35, +$271
-- scalp M5 @ $480: 11 trades (+$2.25), 1,021 min-lot skips; needs ~$640 to size
+Exness XAUUSD, 2026.01-11, Model 1, 99% quality (v1.22, see
+research/VALIDATION_REPORT.md):
+- scalp M5 @ $5,000: 864 trades, PF 0.79, -$2,066.92, loses on both sides
+- breakout H1 @ $5,000: 49 trades, PF 1.16, +$95.27, edge concentrated in longs
+- scalp M5 @ $480: ~11 trades, 1,021 min-lot skips; needs ~$787 to size
+
+The v1.20 H1 figure (PF 1.35) was measured while trailing read stale prices.
+v1.22 refreshes the symbol per tick, so PF 1.16 is the honest number.
 
 M5 is a research scaffold. Do not ship it without a walk-forward split.
 Details in `research/SCALPING_M5_RESULTS.md`.
