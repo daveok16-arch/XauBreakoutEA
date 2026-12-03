@@ -89,6 +89,12 @@ research/VALIDATION_REPORT.md):
 The v1.20 H1 figure (PF 1.35) was measured while trailing read stale prices.
 v1.22 refreshes the symbol per tick, so PF 1.16 is the honest number.
 
+Walk-forward (research/WALKFORWARD_H1.md): fold A holds OOS (PF 1.15 both
+sides of the split), fold B fails (1.33 IS -> 0.70 OOS). Bootstrap CIs on every
+window contain zero, P(net>0) 29-76%. H1 profitability is NOT demonstrated out
+of sample. Shorts lose in 4/4 windows; longs carry the profit and produced zero
+trades in fold B OOS. M5 loses IS and OOS.
+
 M5 is a research scaffold. Do not ship it without a walk-forward split.
 Details in `research/SCALPING_M5_RESULTS.md`.
 

@@ -15,7 +15,7 @@ stops on every position, and every claim reproducible.
 | `Include/RiskManager.mqh` | Percent-risk sizing, exposure and daily-loss guards |
 | `Include/NewsGuard.mqh` | Economic-calendar blackout filter |
 | `research/` | Python backtest, walk-forward, robustness and scalping-cost harness |
-| `scripts/` | `make_set.py` (headless tester presets), `forward_report.py` (demo forward-test report) |
+| `scripts/` | `make_set.py` (headless tester presets), `forward_report.py` (demo forward-test report), `backtest_report.py` (tester report + slippage) |
 | `research/MARKET_SCAN.md` | What the MQL5 Market XAUUSD scalpers actually claim |
 | `research/SCALPER_FINDINGS.md` | Which scalping families survive realistic costs |
 | `DERIV_SETUP.md` | Deployment guide for Deriv MT5 |
@@ -31,8 +31,8 @@ Two engines, selected by `InpMode`:
   `research/SCALPING_M5_RESULTS.md`. It is a research scaffold, not a
   deployment.
 - **`MODE_BREAKOUT_H1`** - the original Donchian breakout, and the only variant
-  with a measured edge (PF 1.16 on H1, 2026; see
-  `research/VALIDATION_REPORT.md`).
+  with an in-sample edge (PF 1.16 on H1, 2026). Walk-forward does not confirm it
+  out of sample - see `research/WALKFORWARD_H1.md`.
 
 The breakout engine:
 
