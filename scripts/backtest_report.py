@@ -88,6 +88,7 @@ def parse(path):
             if typ in ("buy", "sell"):
                 direction = c[hdr.index("Direction")].lower() if "Direction" in hdr else ""
                 deals.append({
+                    "time": c[hdr.index("Time")],
                     "type": typ,
                     "direction": direction,
                     "volume": num(c[hdr.index("Volume")]),

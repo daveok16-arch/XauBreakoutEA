@@ -97,6 +97,13 @@ Long history (research/LONG_HISTORY_REPORT.md): reliable data starts 2022
 H1 is regime-dependent, NOT validated: negative 2022-2024, positive 2025-2026.
 M5 has no edge at any slippage level (P(net>0) 0-4%).
 
+Regime (research/REGIME_ANALYSIS.md): the H1 edge is trend-dependent, not
+volatility-dependent. By ER20 at entry: ranging <0.15 = PF 0.51, -632.28
+(71 trades); trending >=0.30 = PF 1.42, +976.67 (165 trades). ATR% buckets are
+flat (PF 1.06/1.05/1.15). Trending trades profitable in 4/5 years, ranging
+losses in 4/5 (2023 the exception). No regime filter implemented - it would be
+fitted on the same trades that revealed it.
+
 CORRECTION: the earlier "shorts lose in 4/4 windows" claim was an artifact of a
 10-month sample. Over 2022-2024 shorts were the profitable side (+254.67) and
 longs lost (-513.99); it reversed in 2025-2026. There is no stable side
